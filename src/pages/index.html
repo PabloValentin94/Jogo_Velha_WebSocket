@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+        <title> Jogo da Velha | Vanilla </title>
+
+        <style>
+            * {
+                box-sizing: border-box;
+                margin: 0;
+                padding: 0;
+                font-family: Arial, Helvetica, sans-serif;
+            }
+
+            body {
+                height: 100vh;
+                width: 100vw;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 20px;
+                background-color: #202020;
+                color: #FFFFFF;
+                padding: 10px;
+            }
+
+            #restartGameBtn {
+                background-color: transparent;
+                border: 1px solid #FFFFFF;
+                border-radius: 5px;
+                font-size: 17px;
+                font-weight: bolder;
+                color: #FFFFFF;
+                padding: 5px;
+                cursor: pointer;
+                transition: 0.5s;
+            }
+
+            #restartGameBtn:hover {
+                background-color: #FFFF00;
+                border-color: #FFFF00;
+                color: #202020;
+            }
+
+            #gameBoards {
+                height: 350px;
+                width: 350px;
+                display: grid;
+                grid-template-columns: repeat(3, 100px);
+                grid-template-rows: repeat(3, 100px);
+                align-content: center;
+                justify-content: center;
+                gap: 5px;
+                background-color: #000000;
+                border-radius: 5px;
+                padding: 5px;
+            }
+
+            .board {
+                height: 100%;
+                width: 100%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                border: 1px solid #FFFFFF;
+                font-size: 50px;
+                font-weight: bold;
+                color: #FFFFFF;
+                cursor: pointer;
+            }
+
+            .board:hover {
+                    border-color: #FFFF00;
+                }
+
+            #playerTurn {
+                font-size: 17px;
+                font-weight: bold;
+                text-transform: uppercase;
+            }
+        </style>
+    </head>
+
+    <body>
+        <button id="restartGameBtn" type="button">Reiniciar</button>
+
+        <h1>Jogo da Velha</h1>
+
+        <div id="gameBoards">
+            <div class="board"></div>
+            <div class="board"></div>
+            <div class="board"></div>
+            <div class="board"></div>
+            <div class="board"></div>
+            <div class="board"></div>
+            <div class="board"></div>
+            <div class="board"></div>
+            <div class="board"></div>
+        </div>
+
+        <div id="playerTurn">Faça sua jogada.</div>
+    </body>
+
+    <script type="text/javascript">
+        // Variáveis do jogo (Cliente/Front-End).
+
+        let clientGameSymbol = null;
+        let currentPlayer = null;
+        let gameInEnded = false;
+
+        const clientWebSocket = new WebSocket(`ws://${location.host}`);
+
+        // Função que atualiza o status atual do jogo.
+
+        function updatePlayerTurn() {
+            if (!clientGameSymbol) {
+                return;
+            }
+            
+            const playerTurn = document.getElementById("playerTurn");
+
+            if (gameInEnded) {
+                playerTurn.textContent = "Jogo Encerrado!";
+            }
+            else if (clientGameSymbol !== currentPlayer) {
+                playerTurn.textContent = "Espere a Jogada do Adversário.";
+            }
+            else {
+                playerTurn.textContent = "Faça sua Jogada.";
+            }
+        }
+
+        // Evento que reinicia o jogo.
+
+        document.getElementById("restartGameBtn").onclick = (clickEvent) => {
+            if (!gameInEnded) {
+                alert("Jogo ainda em andamento!");
+
+                return;
+            }
+
+            if (clientWebSocket.readyState === clientWebSocket.OPEN) {
+                clientWebSocket.send(JSON.stringify({ type: "restart" }));
+            }
+        }
+
+        // Evento acionado quando o jogador escolhe uma opção.
+
+        document.querySelectorAll(".board").forEach((board, index) => {
+            board.onclick = (clickEvent) => {
+                if (clientWebSocket.readyState === clientWebSocket.OPEN) {
+                    clientWebSocket.send(JSON.stringify({ type: "play", boardOptionIndex: index, sentSymbol: clientGameSymbol }));
+                }
+            }
+        });
+
+        // Eventos de resposta do WebSocket (Cliente/Front-End).
+
+        clientWebSocket.onmessage = (messageEvent) => {
+            const eventData = JSON.parse(messageEvent.data);
+
+            switch (eventData.type) {
+                case "gameOpen":
+                    clientGameSymbol = eventData.clientGameSymbol;
+
+                    if (!clientGameSymbol) {
+                        document.getElementById("restartGameBtn").style.display = "none";
+                        document.getElementById("playerTurn").style.display = "none";
+                    }
+
+                    updatePlayerTurn();
+                break;
+
+                case "gameState":
+                    eventData.gameBoards.forEach((value, index) => {
+                        document.querySelectorAll(".board")[index].textContent = value || "";
+                    });
+
+                    currentPlayer = eventData.currentPlayer;
+
+                    gameInEnded = (eventData.gameIsOnGoing !== true);
+
+                    updatePlayerTurn();
+                break;
+
+                case "play":
+                    document.querySelectorAll(".board")[eventData.boardOptionIndex].textContent = eventData.sentSymbol;
+
+                    currentPlayer = eventData.nextPlayer;
+
+                    updatePlayerTurn();
+                break;
+
+                case "gameOver":
+                    eventData.gameBoards.forEach((value, index) => {
+                        document.querySelectorAll(".board")[index].textContent = value || "";
+                    });
+
+                    currentPlayer = null;
+
+                    gameInEnded = true;
+
+                    if (eventData.reason === "disconnect") {
+                        alert("Um dos jogadores se desconectou! Fim de jogo.");
+                    }
+                    else if (eventData.winner) {
+                        alert(`Vencedor: ${eventData.winner}.`);
+                    }
+                    else {
+                        alert("Empate!");
+                    }
+
+                    updatePlayerTurn();
+                break;
+            }
+        }
+    </script>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "jogo-velha-vanilla",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "./src/server.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node ./src/server.js"
+  },
+  "keywords": [
+    "NPM",
+    "NodeJS",
+    "WebSocket",
+    "Jogo"
+  ],
+  "author": "Pablo Valentin",
+  "license": "ISC",
+  "description": "Jogo da velha bilateral, utilizando o conceito de WebSocket.",
+  "dependencies": {
+    "ws": "^8.18.3"
+  }
+}
